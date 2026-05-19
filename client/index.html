@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jogo da Forca</title>
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;600;700&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0c10;--bg2:#12151c;--bg3:#1a1e28;--surface:#1e2230;--surface2:#262b3a;
+  --border:#2d3348;--text:#e2e6f0;--text2:#8b92a8;--text3:#5c6380;
+  --accent:#6c5ce7;--accent2:#a29bfe;--green:#00cec9;--green2:#55efc4;
+  --red:#ff6b6b;--red2:#ee5a24;--yellow:#ffc048;--orange:#e17055;--blue:#74b9ff;
+  --radius:12px;--radius-sm:8px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Space Grotesk',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 20% 50%,rgba(108,92,231,.06) 0%,transparent 50%),radial-gradient(ellipse at 80% 20%,rgba(0,206,201,.04) 0%,transparent 50%);pointer-events:none;z-index:0;}
+.container{position:relative;z-index:1;max-width:1000px;margin:0 auto;padding:16px;}
+.header{text-align:center;padding:28px 0 12px;}
+.header h1{font-family:'Crimson Pro',serif;font-size:2.6rem;font-weight:700;background:linear-gradient(135deg,var(--accent2),var(--green));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.header .sub{font-family:'JetBrains Mono',monospace;font-size:.72rem;color:var(--text3);letter-spacing:3px;text-transform:uppercase;}
+
+/* ── Screens ── */
+.screen{display:none}.screen.active{display:block;animation:fadeIn .35s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── LOBBY ── */
+.lobby-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:28px;max-width:500px;margin:24px auto;box-shadow:0 0 30px rgba(108,92,231,.1);}
+.lobby-card label{display:block;font-size:.75rem;font-weight:500;color:var(--text2);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:6px;}
+.lobby-card input[type="text"]{width:100%;padding:12px 14px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-family:'JetBrains Mono',monospace;font-size:.95rem;outline:none;transition:border .2s;margin-bottom:18px;}
+.lobby-card input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(108,92,231,.15);}
+.srv-btns{display:flex;gap:8px;margin-bottom:12px;}
+.srv-btn{flex:1;padding:12px 8px;border:2px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font-family:'JetBrains Mono',monospace;font-size:.85rem;cursor:pointer;transition:all .2s;text-align:center;}
+.srv-btn:hover{border-color:var(--accent);background:var(--surface2);}
+.srv-btn.active{border-color:var(--accent);background:rgba(108,92,231,.1);box-shadow:0 0 0 3px rgba(108,92,231,.1);}
+.srv-btn .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle;background:var(--text3);}
+.srv-btn.active .dot{background:var(--green);box-shadow:0 0 6px var(--green);}
+.conn-hint{display:none;background:rgba(0,206,201,.08);border:1px solid rgba(0,206,201,.25);border-radius:var(--radius-sm);padding:8px 12px;font-size:.8rem;color:var(--green);margin-bottom:14px;font-family:'JetBrains Mono',monospace;}
+.btn{display:block;width:100%;padding:14px;border:none;border-radius:var(--radius-sm);font-family:'Space Grotesk',sans-serif;font-size:1rem;font-weight:700;cursor:pointer;transition:all .2s;}
+.btn-primary{background:linear-gradient(135deg,var(--accent),#8b5cf6);color:#fff;}
+.btn-primary:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 8px 24px rgba(108,92,231,.3);}
+.btn-primary:disabled{opacity:.4;cursor:not-allowed;}
+#conn-error{color:var(--red);font-size:.82rem;margin-top:8px;min-height:20px;}
+
+/* ── GAME PANEL ── */
+#game-panel{display:none;max-width:1000px;width:100%;}
+.info-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-family:'JetBrains Mono',monospace;font-size:.78rem;color:var(--text3);margin-bottom:12px;}
+.info-bar span{padding:4px 10px;background:var(--surface);border-radius:6px;border:1px solid var(--border);}
+.lat-bar{display:inline-flex;align-items:center;gap:4px;}
+.lat-good{color:var(--green);border-color:rgba(0,206,201,.3)!important;}
+.lat-med{color:var(--yellow);border-color:rgba(255,192,72,.3)!important;}
+.lat-high{color:var(--red);border-color:rgba(255,107,107,.3)!important;animation:pulse .7s infinite alternate;}
+@keyframes pulse{from{opacity:1}to{opacity:.4}}
+
+/* ── QUEUE ── */
+#queue-panel{display:none;text-align:center;padding:40px 20px;}
+#queue-panel .spinner{width:44px;height:44px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 20px;}
+@keyframes spin{to{transform:rotate(360deg)}}
+.q-badge{display:inline-block;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:8px 20px;font-family:'JetBrains Mono',monospace;font-size:.9rem;color:var(--yellow);margin:12px 0;}
+
+/* Banners */
+#reconn-banner{display:none;background:rgba(255,192,72,.1);border:1px solid rgba(255,192,72,.3);color:var(--yellow);font-family:'JetBrains Mono',monospace;font-size:.85rem;padding:8px 14px;border-radius:var(--radius-sm);margin-bottom:10px;text-align:center;}
+#failover-badge{display:none;background:rgba(116,185,255,.1);border:1px solid rgba(116,185,255,.3);color:var(--blue);font-family:'JetBrains Mono',monospace;font-size:.82rem;padding:6px 14px;border-radius:var(--radius-sm);margin-bottom:8px;text-align:center;}
+
+/* ── GAME GRID ── */
+.game-grid{display:grid;grid-template-columns:260px 1fr;gap:16px;align-items:start;}
+@media(max-width:700px){.game-grid{grid-template-columns:1fr;}}
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:18px;}
+
+/* Gallows */
+#gallows-wrap{padding:14px;}
+svg#gallows{width:100%;height:auto;display:block;}
+#body-parts-list{margin-top:10px;font-size:.75rem;color:var(--text3);}
+#body-parts-list .part-item{padding:2px 0;display:none;}
+#body-parts-list .part-revealed{color:var(--red);font-weight:600;display:block!important;}
+
+.right-panel{display:flex;flex-direction:column;gap:12px;}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;}
+.card h3{font-family:'JetBrains Mono',monospace;font-size:.7rem;color:var(--text3);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:10px;}
+
+/* Word */
+#word-display{font-family:'Crimson Pro',serif;font-size:clamp(1.6rem,4vw,2.4rem);letter-spacing:.25em;color:var(--text);word-break:break-all;}
+.err-row{margin-top:8px;font-size:.85rem;color:var(--text2);}
+.err-count{color:var(--red);font-family:'JetBrains Mono',monospace;font-size:1.3rem;font-weight:700;}
+
+/* Letters */
+.letters-section{display:flex;flex-direction:column;gap:8px;}
+.letters-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.85rem;}
+.letters-row .lbl{font-size:.7rem;color:var(--text3);min-width:60px;text-transform:uppercase;letter-spacing:1px;}
+.chip{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:.8rem;font-weight:700;}
+.chip-hit{background:rgba(0,206,201,.15);color:var(--green);border:1px solid rgba(0,206,201,.3);}
+.chip-miss{background:rgba(255,107,107,.1);color:var(--red);border:1px solid rgba(255,107,107,.2);}
+
+/* Status badge */
+#status-badge{font-family:'JetBrains Mono',monospace;font-size:.9rem;padding:10px 14px;border-radius:var(--radius-sm);display:block;margin-bottom:12px;text-align:center;font-weight:600;transition:all .3s;}
+.badge-yours{background:rgba(0,206,201,.1);border:1px solid rgba(0,206,201,.25);color:var(--green);}
+.badge-theirs{background:rgba(255,192,72,.08);border:1px solid rgba(255,192,72,.2);color:var(--yellow);}
+.badge-wait{background:var(--surface);border:1px solid var(--border);color:var(--text3);}
+
+/* Keyboard */
+#keyboard{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;}
+.key{width:38px;height:40px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-family:'JetBrains Mono',monospace;font-size:.9rem;font-weight:700;cursor:pointer;transition:all .12s;display:flex;align-items:center;justify-content:center;}
+.key:hover:not(:disabled):not(.hit):not(.miss){background:var(--accent);border-color:var(--accent);color:#fff;transform:translateY(-2px);box-shadow:0 4px 12px rgba(108,92,231,.3);}
+.key.hit{background:rgba(0,206,201,.15);border-color:var(--green);color:var(--green);cursor:default;}
+.key.miss{background:rgba(255,107,107,.08);border-color:rgba(255,107,107,.2);color:var(--text3);cursor:default;text-decoration:line-through;}
+.key:disabled{opacity:.3;cursor:not-allowed;}
+
+/* Tabs */
+.tabs{display:flex;gap:0;margin-bottom:-1px;}
+.tab{padding:6px 14px;border:1px solid var(--border);border-bottom:none;border-radius:var(--radius-sm) var(--radius-sm) 0 0;background:var(--bg);font-family:'JetBrains Mono',monospace;font-size:.72rem;cursor:pointer;color:var(--text3);transition:all .15s;letter-spacing:.5px;text-transform:uppercase;}
+.tab.active{background:var(--bg2);color:var(--text);border-color:var(--border);}
+.tab-content{display:none;}.tab-content.active{display:block;}
+.tab-wrap{border:1px solid var(--border);border-radius:0 var(--radius-sm) var(--radius-sm) var(--radius-sm);padding:14px;background:var(--bg2);}
+
+/* Chat */
+#chat-log{height:120px;overflow-y:auto;font-size:.82rem;line-height:1.6;color:var(--text2);scrollbar-width:thin;scrollbar-color:var(--border) transparent;}
+#chat-log .sys{color:var(--text3);font-style:italic;}
+#chat-log .you{color:var(--green);}
+#chat-log .them{color:var(--orange);}
+#chat-log .warn{color:var(--yellow);font-weight:600;}
+.chat-row{display:flex;gap:8px;margin-top:10px;}
+.chat-row input{flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-family:'Space Grotesk',sans-serif;font-size:.85rem;outline:none;}
+.chat-row input:focus{border-color:var(--accent);}
+.chat-row button{padding:8px 14px;background:var(--accent);color:#fff;border:none;border-radius:var(--radius-sm);font-family:'Space Grotesk',sans-serif;cursor:pointer;font-size:.82rem;font-weight:600;}
+.chat-row button:hover{background:#8b5cf6;}
+
+/* Latency */
+.lat-row{display:flex;align-items:center;justify-content:space-between;font-size:.85rem;margin-bottom:8px;padding:6px 8px;background:var(--surface);border-radius:6px;}
+
+/* Ranking */
+.rank-table{width:100%;border-collapse:collapse;font-size:.82rem;}
+.rank-table th{font-family:'JetBrains Mono',monospace;font-size:.68rem;letter-spacing:1px;text-transform:uppercase;color:var(--text3);padding:4px 6px;text-align:left;border-bottom:1px solid var(--border);}
+.rank-table td{padding:5px 6px;border-bottom:1px solid rgba(45,51,72,.5);}
+.rank-pts{font-family:'JetBrains Mono',monospace;font-size:1.1rem;color:var(--yellow);font-weight:700;}
+
+/* Monitor */
+#monitor-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.mon-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;}
+.mon-card h4{font-family:'JetBrains Mono',monospace;font-size:.65rem;color:var(--text3);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px;}
+.mon-val{font-family:'JetBrains Mono',monospace;font-size:1.2rem;color:var(--text);font-weight:700;}
+.mon-ok{color:var(--green);}.mon-off{color:var(--red);}
+
+/* Small btn */
+.btn-sm{padding:5px 12px;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--text2);font-family:'JetBrains Mono',monospace;font-size:.72rem;cursor:pointer;margin-top:8px;}
+.btn-sm:hover{border-color:var(--accent);color:var(--text);}
+
+/* Overlay */
+#overlay{display:none;position:fixed;inset:0;background:rgba(10,12,16,.85);z-index:100;align-items:center;justify-content:center;backdrop-filter:blur(6px);}
+#overlay.show{display:flex;}
+.ov-box{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:36px 40px;max-width:440px;width:92%;text-align:center;box-shadow:0 0 60px rgba(108,92,231,.15);animation:pop .3s cubic-bezier(.34,1.56,.64,1);}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+.ov-box h2{font-family:'Crimson Pro',serif;font-size:1.8rem;margin-bottom:8px;}
+.ov-box h2.win{color:var(--green);} .ov-box h2.lose{color:var(--red);}
+.ov-word{font-family:'JetBrains Mono',monospace;font-size:1.3rem;letter-spacing:6px;text-transform:uppercase;color:var(--accent2);background:var(--surface);padding:12px;border-radius:var(--radius-sm);margin:16px 0;}
+.ov-rank{text-align:left;margin-bottom:16px;max-height:160px;overflow-y:auto;}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>Jogo da Forca</h1>
+  </div>
+
+  <!-- ═══ LOBBY ═══ -->
+  <div id="connect-panel" class="screen active">
+    <div class="lobby-card">
+      <label>Servidor</label>
+      <div class="srv-btns">
+        <button class="srv-btn active" id="s1-btn" onclick="setServer(this,'localhost:8080')"><span class="dot"></span>S1 <small style="color:var(--text3)">:8080</small></button>
+        <button class="srv-btn"        id="s2-btn" onclick="setServer(this,'localhost:8081')"><span class="dot"></span>S2 <small style="color:var(--text3)">:8081</small></button>
+      </div>
+      <label>Endereço do servidor</label>
+      <input type="text" id="srv-addr" value="localhost:8080">
+      <div class="conn-hint" id="conn-hint"></div>
+      <label>Seu apelido</label>
+      <input type="text" id="nick-input" placeholder="Ex: Ana, Pedro..." maxlength="20">
+      <button class="btn btn-primary" id="btn-connect" onclick="connect()">ENTRAR NO JOGO</button>
+      <div id="conn-error"></div>
+    </div>
+  </div>
+
+  <!-- ═══ GAME ═══ -->
+  <div id="game-panel">
+    <div id="failover-badge">⚡ Usando servidor alternativo (failover)</div>
+    <div id="reconn-banner"></div>
+
+    <div id="queue-panel">
+      <div class="spinner"></div>
+      <h2 style="font-family:'Crimson Pro',serif;font-size:1.5rem;margin-bottom:6px;">Aguardando Adversário</h2>
+      <p style="color:var(--text2);font-size:.88rem;">Quando outro jogador entrar, a partida começa!</p>
+      <div class="q-badge" id="q-badge">Posição 1 de 1</div>
+    </div>
+
+    <div class="info-bar">
+      <span id="ib-server">🖥 —</span>
+      <span id="ib-room">🚪 —</span>
+      <span id="ib-player">👤 —</span>
+      <span id="ib-lat" class="lat-bar">📶 —ms</span>
+    </div>
+
+    <div class="game-grid" id="game-grid">
+      <!-- Forca SVG -->
+      <div class="panel" id="gallows-wrap">
+        <svg id="gallows" viewBox="0 0 220 260" xmlns="http://www.w3.org/2000/svg">
+          <line x1="10"  y1="250" x2="180" y2="250" stroke="var(--text3)" stroke-width="5" stroke-linecap="round"/>
+          <line x1="60"  y1="250" x2="60"  y2="20"  stroke="var(--text3)" stroke-width="5" stroke-linecap="round"/>
+          <line x1="60"  y1="20"  x2="150" y2="20"  stroke="var(--text3)" stroke-width="5" stroke-linecap="round"/>
+          <line x1="150" y1="20"  x2="150" y2="50"  stroke="var(--text3)" stroke-width="4" stroke-linecap="round"/>
+          <line x1="60"  y1="60"  x2="100" y2="20"  stroke="var(--text3)" stroke-width="3" stroke-linecap="round" opacity=".4"/>
+          <circle id="p0" cx="150" cy="70" r="20" fill="none" stroke="var(--red)" stroke-width="3" display="none"/>
+          <line id="p1" x1="150" y1="90" x2="150" y2="160" stroke="var(--red)" stroke-width="3" display="none"/>
+          <line id="p2" x1="150" y1="105" x2="120" y2="135" stroke="var(--red)" stroke-width="3" display="none"/>
+          <line id="p3" x1="150" y1="105" x2="180" y2="135" stroke="var(--red)" stroke-width="3" display="none"/>
+          <line id="p4" x1="150" y1="160" x2="125" y2="200" stroke="var(--red)" stroke-width="3" display="none"/>
+          <line id="p5" x1="150" y1="160" x2="175" y2="200" stroke="var(--red)" stroke-width="3" display="none"/>
+        </svg>
+        <div id="body-parts-list">
+          <div id="bp0" class="part-item">✕ Cabeça</div>
+          <div id="bp1" class="part-item">✕ Tronco</div>
+          <div id="bp2" class="part-item">✕ M. Sup. Direito</div>
+          <div id="bp3" class="part-item">✕ M. Sup. Esquerdo</div>
+          <div id="bp4" class="part-item">✕ M. Inf. Direito</div>
+          <div id="bp5" class="part-item">✕ M. Inf. Esquerdo</div>
+        </div>
+      </div>
+
+      <div class="right-panel">
+        <div class="card">
+          <h3>Palavra</h3>
+          <div id="word-display">_ _ _ _ _</div>
+          <div class="err-row">Erros: <span class="err-count" id="err-display">0</span> / 6</div>
+        </div>
+
+        <div class="card">
+          <h3>Letras</h3>
+          <div class="letters-section">
+            <div class="letters-row"><span class="lbl">Certas</span><div id="hits-wrap"></div></div>
+            <div class="letters-row"><span class="lbl">Erradas</span><div id="misses-wrap"></div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div id="status-badge" class="badge-wait">Aguardando...</div>
+          <div id="keyboard"></div>
+        </div>
+
+        <div class="card" style="padding-top:10px;">
+          <div class="tabs">
+            <div class="tab active" onclick="openTab('chat',this)">💬 Chat</div>
+            <div class="tab"       onclick="openTab('lat',this)">📶 Latência</div>
+            <div class="tab"       onclick="openTab('rank',this)">🏆 Ranking</div>
+            <div class="tab"       onclick="openTab('mon',this)">🖥 Monitor</div>
+          </div>
+          <div class="tab-wrap">
+            <div id="tab-chat" class="tab-content active">
+              <div id="chat-log"></div>
+              <div class="chat-row">
+                <input id="chat-input" placeholder="Mensagem..." maxlength="120" onkeydown="if(event.key==='Enter')sendChat()">
+                <button onclick="sendChat()">Enviar</button>
+              </div>
+            </div>
+            <div id="tab-lat" class="tab-content">
+              <div id="lat-players"><div style="color:var(--text3);font-size:.82rem;">Aguardando medições...</div></div>
+              <div style="margin-top:8px;font-size:.72rem;color:var(--text3);">🟢 &lt;100ms &nbsp; 🟡 100–300ms &nbsp; 🔴 &gt;300ms</div>
+            </div>
+            <div id="tab-rank" class="tab-content">
+              <div id="rank-body"><div style="color:var(--text3);font-size:.82rem;">Carregando...</div></div>
+              <button class="btn-sm" onclick="loadRanking()">↺ Atualizar</button>
+            </div>
+            <div id="tab-mon" class="tab-content">
+              <div id="monitor-grid">
+                <div class="mon-card"><h4>Servidor</h4><div class="mon-val" id="mon-server">—</div></div>
+                <div class="mon-card"><h4>Peer</h4><div class="mon-val" id="mon-peer">—</div></div>
+                <div class="mon-card"><h4>Salas ativas</h4><div class="mon-val" id="mon-rooms">—</div></div>
+                <div class="mon-card"><h4>Na fila</h4><div class="mon-val" id="mon-queue">—</div></div>
+                <div class="mon-card"><h4>Total conexões</h4><div class="mon-val" id="mon-conns">—</div></div>
+                <div class="mon-card"><h4>Reconexões</h4><div class="mon-val" id="mon-reconn">—</div></div>
+                <div class="mon-card"><h4>Timeouts</h4><div class="mon-val" id="mon-to">—</div></div>
+                <div class="mon-card"><h4>Uptime</h4><div class="mon-val" id="mon-up">—</div></div>
+              </div>
+              <button class="btn-sm" onclick="fetchMetrics()">↺ Atualizar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Overlay -->
+<div id="overlay">
+  <div class="ov-box">
+    <h2 id="ov-title">Fim!</h2>
+    <p id="ov-msg" style="color:var(--text2);margin-bottom:8px;">—</p>
+    <div class="ov-word" id="ov-word"></div>
+    <div class="ov-rank" id="ov-rank"></div>
+    <button class="btn btn-primary" style="margin-top:12px;" onclick="location.reload()">Novo Jogo</button>
+  </div>
+</div>
+
+<script>
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+const CONNECT_TO = 5000;
+const Q_EMOJIS = ['⏳','⌛','🕐','🕑','🕒','🕓'];
+let ws=null,myPlayer=null,myTurn=false,gameOver=false;
+let myNick='Jogador',myToken=null;
+let primaryAddr='',secondaryAddr='';
+let usingFailover=false;
+let pingTimer=null,pingSentAt=0,myLatency=null;
+let qEmojiTimer=null,qEmojiIdx=0;
+let reconnCountdown=null;
+
+// Auto-detect server address
+(function(){
+  const host=location.hostname;const port=location.port||'8080';
+  if(host&&host!=='localhost'&&host!=='127.0.0.1'){
+    const addr=host+':'+port;
+    document.getElementById('srv-addr').value=addr;
+    const s1=host+':8080',s2=host+':8081';
+    document.getElementById('s1-btn').setAttribute('onclick',`setServer(this,'${s1}')`);
+    document.getElementById('s2-btn').setAttribute('onclick',`setServer(this,'${s2}')`);
+    const hint=document.getElementById('conn-hint');
+    hint.textContent='✅ Servidor detectado: '+addr;hint.style.display='block';
+  }
+})();
+
+function setServer(btn,addr){
+  document.getElementById('srv-addr').value=addr;
+  document.querySelectorAll('.srv-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function connect(){
+  const addr=document.getElementById('srv-addr').value.trim()||'localhost:8080';
+  myNick=document.getElementById('nick-input').value.trim()||'Jogador';
+  primaryAddr=addr;
+  secondaryAddr=addr.includes('8080')?addr.replace('8080','8081'):addr.includes('8081')?addr.replace('8081','8080'):'';
+  document.getElementById('btn-connect').disabled=true;
+  document.getElementById('btn-connect').textContent='Conectando...';
+  document.getElementById('conn-error').textContent='';
+  tryConnect(primaryAddr,false);
+}
+
+let reconnAttempt=0;
+const MAX_RECONN_ATTEMPTS=6;
+
+function showReconnBanner(msg){
+  const b=document.getElementById('reconn-banner');
+  b.textContent=msg;b.style.display='block';
+}
+
+function tryConnect(addr,isFailover,token){
+  if(ws){try{ws.close()}catch(_){} ws=null;}
+  let url='ws://'+addr;
+  if(token) url+='/?token='+token;
+  let connected=false;
+  const altAddr=isFailover?primaryAddr:secondaryAddr;
+
+  const timeout=setTimeout(()=>{
+    if(!connected){
+      try{ws.close()}catch(_){}
+      // Tenta o outro servidor
+      if(altAddr){
+        logChat('⏱ Timeout em '+addr+'. Tentando '+altAddr+'...','warn');
+        showReconnBanner('🔄 Tentando servidor alternativo ('+altAddr+')...');
+        tryConnect(altAddr,!isFailover,token);
+      } else {
+        failedAllServers();
+      }
+    }
+  },CONNECT_TO);
+
+  try{ws=new WebSocket(url)}catch(_){
+    clearTimeout(timeout);
+    if(altAddr) tryConnect(altAddr,!isFailover,token);
+    else failedAllServers();
+    return;
+  }
+
+  ws.onopen=()=>{
+    connected=true;clearTimeout(timeout);
+    usingFailover=isFailover;
+    reconnAttempt=0;
+    document.getElementById('reconn-banner').style.display='none';
+    document.getElementById('connect-panel').classList.remove('active');
+    document.getElementById('game-panel').style.display='block';
+    document.getElementById('failover-badge').style.display=isFailover?'block':'none';
+    if(isFailover) logChat('⚡ Conectado ao servidor alternativo (failover).','warn');
+    buildKeyboard();startClientPing();loadRanking();fetchMetrics();
+  };
+
+  ws.onmessage=e=>{try{handle(JSON.parse(e.data))}catch(_){}};
+
+  ws.onerror=()=>{
+    clearTimeout(timeout);
+    if(!connected&&altAddr){
+      logChat('⚠ Falha em '+addr+'. Tentando '+altAddr+'...','warn');
+      showReconnBanner('🔄 Falha em '+addr+'. Conectando a '+altAddr+'...');
+      tryConnect(altAddr,!isFailover,token);
+    } else if(!connected){
+      failedAllServers();
+    }
+  };
+
+  ws.onclose=()=>{
+    clearInterval(pingTimer);
+    if(gameOver) return;
+    if(!connected) return; // onerror/timeout já trata
+
+    // Conexão caiu durante o jogo — tenta reconectar com failover
+    reconnAttempt++;
+    if(reconnAttempt>MAX_RECONN_ATTEMPTS){
+      logChat('❌ Não foi possível reconectar após várias tentativas.','warn');
+      showReconnBanner('❌ Conexão perdida. Recarregue a página para tentar novamente.');
+      return;
+    }
+
+    logChat('🔌 Conexão perdida. Tentativa '+reconnAttempt+'/'+MAX_RECONN_ATTEMPTS+'...','warn');
+    showReconnBanner('🔄 Reconectando... (tentativa '+reconnAttempt+'/'+MAX_RECONN_ATTEMPTS+')');
+
+    // Tenta o servidor atual primeiro, depois o alternativo
+    const delay=1500*Math.min(reconnAttempt,3);
+    setTimeout(()=>{
+      // Tenta o servidor atual
+      tryConnect(addr,isFailover,myToken);
+    },delay);
+  };
+}
+
+function failedAllServers(){
+  reconnAttempt=0;
+  document.getElementById('reconn-banner').style.display='none';
+  // Se estamos no lobby, mostra erro
+  if(document.getElementById('game-panel').style.display!=='block'){
+    document.getElementById('btn-connect').disabled=false;
+    document.getElementById('btn-connect').textContent='ENTRAR NO JOGO';
+    document.getElementById('conn-error').textContent='Nenhum servidor disponível. Verifique se os servidores estão rodando.';
+  } else {
+    // Se estamos no jogo, mostra banner
+    showReconnBanner('❌ Todos os servidores estão offline. Recarregue a página quando um servidor estiver disponível.');
+  }
+}
+
+function startClientPing(){
+  clearInterval(pingTimer);
+  pingTimer=setInterval(()=>{
+    if(!ws||ws.readyState!==WebSocket.OPEN) return;
+    pingSentAt=Date.now();
+    ws.send(JSON.stringify({type:'ping',ts:pingSentAt}));
+  },3000);
+}
+
+// ── Message handler ──────────────────────────────────────────────
+function handle(msg){
+  switch(msg.type){
+    case 'welcome':
+      myPlayer=msg.player;myToken=msg.token;
+      document.getElementById('ib-server').textContent='🖥 '+msg.server;
+      document.getElementById('ib-room').textContent='🚪 '+msg.room;
+      document.getElementById('ib-player').textContent='👤 '+myNick;
+      hideQueue();logChat(msg.message,'sys');
+      ws.send(JSON.stringify({type:'nick',nick:myNick}));
+      break;
+    case 'reconnected':
+      myPlayer=msg.player;
+      document.getElementById('ib-room').textContent='🚪 '+msg.room;
+      document.getElementById('ib-player').textContent='👤 '+myNick;
+      hideQueue();logChat('✅ '+msg.message,'sys');break;
+    case 'queue_position':
+      if(msg.server) document.getElementById('ib-server').textContent='🖥 '+msg.server;
+      showQueue(msg.position,msg.total);break;
+    case 'queue_promoted':
+      myPlayer=msg.player;myToken=msg.token;
+      document.getElementById('ib-room').textContent='🚪 '+msg.room;
+      document.getElementById('ib-player').textContent='👤 '+myNick;
+      hideQueue();logChat('🎮 '+msg.message,'sys');
+      ws.send(JSON.stringify({type:'nick',nick:myNick}));break;
+    case 'start': logChat(msg.message,'sys');break;
+    case 'state': updateState(msg);break;
+    case 'nick_update': break;
+    case 'turn':{
+      myTurn=(msg.player===myPlayer);
+      const b=document.getElementById('status-badge');
+      if(myTurn){b.textContent='✨ SUA VEZ — escolha uma letra!';b.className='badge-yours';}
+      else{b.textContent='⏳ Vez de '+msg.message.split('de ').pop();b.className='badge-theirs';}
+      setKeysEnabled(myTurn);break;
+    }
+    case 'body_part': logChat('💀 '+msg.message,'warn');break;
+    case 'letter_hit': logChat('✅ '+msg.message,'sys');break;
+    case 'opponent_disconnected':
+      logChat('⚠ '+msg.message,'warn');startReconnCountdown(msg.countdown);break;
+    case 'opponent_reconnected':
+      stopReconnCountdown();logChat('✅ '+msg.message,'sys');break;
+    case 'gameover':
+      gameOver=true;myTurn=false;setKeysEnabled(false);stopReconnCountdown();
+      const title=msg.result==='win'?'🏆 Vitória!':msg.result==='win_by_disconnect'?'🏆 W.O.!':'💀 Derrota!';
+      document.getElementById('ov-title').textContent=title;
+      document.getElementById('ov-title').className=msg.result==='lose'?'lose':'win';
+      document.getElementById('ov-msg').textContent=msg.message;
+      document.getElementById('ov-word').textContent=msg.word||'';
+      if(msg.ranking) renderRankTable('ov-rank',msg.ranking,true);
+      document.getElementById('overlay').classList.add('show');break;
+    case 'error': logChat('⚠ '+msg.message,'warn');break;
+    case 'chat': logChat(msg.message,msg.player===myPlayer?'you':'them');break;
+    case 'pong': myLatency=Date.now()-pingSentAt;updateLatBadge(myLatency);break;
+    case 'latency_warning': logChat('⚠ '+msg.message,'warn');updateLatBadge(msg.latency);break;
+    case 'latency_update': updateLatPanel(msg.latencies);break;
+    case 'ranking': renderRankTable('rank-body',msg.data,false);break;
+    case 'metrics': renderMetrics(msg);break;
+  }
+}
+
+function updateState(s){
+  document.getElementById('word-display').textContent=s.masked;
+  document.getElementById('err-display').textContent=s.errors;
+  for(let i=0;i<6;i++){
+    const show=i<s.errors;
+    document.getElementById('p'+i).setAttribute('display',show?'block':'none');
+    document.getElementById('bp'+i).className='part-item'+(show?' part-revealed':'');
+  }
+  renderChips('hits-wrap',s.hits||[],'chip-hit');
+  renderChips('misses-wrap',s.misses||[],'chip-miss');
+  (s.guessed||[]).forEach(l=>{
+    const k=document.querySelector('.key[data-l="'+l+'"]');
+    if(!k) return;
+    k.classList.add((s.hits||[]).includes(l)?'hit':'miss');k.disabled=true;
+  });
+  if(s.latencies) updateLatPanel(s.latencies);
+}
+
+function renderChips(id,letters,cls){
+  document.getElementById(id).innerHTML=letters.sort().map(l=>'<span class="chip '+cls+'">'+l+'</span>').join(' ');
+}
+
+// ── Reconnect countdown ──────────────────────────────────────────
+function startReconnCountdown(seconds){
+  stopReconnCountdown();let s=seconds;
+  const banner=document.getElementById('reconn-banner');banner.style.display='block';
+  const tick=()=>{
+    banner.textContent='⏳ Adversário desconectou — aguardando reconexão: '+s+'s';
+    if(s<=0){stopReconnCountdown();return;} s--;
+    reconnCountdown=setTimeout(tick,1000);
+  };tick();
+}
+function stopReconnCountdown(){clearTimeout(reconnCountdown);document.getElementById('reconn-banner').style.display='none';}
+
+// ── Queue ────────────────────────────────────────────────────────
+function showQueue(pos,total){
+  document.getElementById('queue-panel').style.display='block';
+  document.getElementById('game-grid').style.display='none';
+  document.getElementById('q-badge').textContent='Posição '+pos+' de '+total;
+  if(!qEmojiTimer) qEmojiTimer=setInterval(()=>{},700);
+}
+function hideQueue(){
+  document.getElementById('queue-panel').style.display='none';
+  document.getElementById('game-grid').style.display='';
+  clearInterval(qEmojiTimer);qEmojiTimer=null;
+}
+
+// ── Keyboard ─────────────────────────────────────────────────────
+function buildKeyboard(){
+  const kb=document.getElementById('keyboard');kb.innerHTML='';
+  LETTERS.forEach(l=>{
+    const btn=document.createElement('button');
+    btn.className='key';btn.textContent=l;btn.dataset.l=l;btn.disabled=true;
+    btn.onclick=()=>sendGuess(l);
+    kb.appendChild(btn);
+  });
+}
+function setKeysEnabled(on){document.querySelectorAll('.key:not(.hit):not(.miss)').forEach(k=>k.disabled=!on);}
+function sendGuess(l){
+  if(!myTurn||gameOver||!ws) return;
+  ws.send(JSON.stringify({type:'guess',letter:l}));
+}
+document.addEventListener('keydown',e=>{
+  if(document.getElementById('game-panel').style.display!=='block') return;
+  if(!myTurn||gameOver) return;
+  const k=e.key.toUpperCase();
+  if(LETTERS.includes(k)){
+    const btn=document.querySelector('.key[data-l="'+k+'"]');
+    if(btn&&!btn.disabled) sendGuess(k);
+  }
+});
+
+// ── Chat ─────────────────────────────────────────────────────────
+function sendChat(){
+  const inp=document.getElementById('chat-input');
+  const txt=inp.value.trim();
+  if(!txt||!ws||ws.readyState!==WebSocket.OPEN) return;
+  ws.send(JSON.stringify({type:'chat',text:txt}));inp.value='';
+}
+function logChat(text,cls){
+  const log=document.getElementById('chat-log');
+  const d=document.createElement('div');d.className=cls||'sys';d.textContent=text;
+  log.appendChild(d);log.scrollTop=log.scrollHeight;
+}
+
+// ── Latency ──────────────────────────────────────────────────────
+function latCls(ms){if(ms===null||ms===undefined) return '';if(ms<100) return 'lat-good';if(ms<300) return 'lat-med';return 'lat-high';}
+function updateLatBadge(ms){
+  const el=document.getElementById('ib-lat');
+  el.textContent='📶 '+(ms===null?'—':ms)+'ms';
+  el.className='lat-bar '+latCls(ms);
+}
+function updateLatPanel(latencies){
+  if(!latencies||!latencies.length) return;
+  document.getElementById('lat-players').innerHTML=latencies.map(l=>{
+    const cls=latCls(l.latency);
+    const dot=cls==='lat-good'?'🟢':cls==='lat-med'?'🟡':cls==='lat-high'?'🔴':'⚪';
+    const you=l.player===myPlayer?' <span style="color:var(--green)">(você)</span>':'';
+    const online=l.connected?'':' <span style="color:var(--red)">[offline]</span>';
+    return '<div class="lat-row"><span>'+dot+' <strong>'+esc(l.nick||'?')+'</strong>'+you+online+'</span>'+
+      '<span style="font-family:JetBrains Mono,monospace;font-size:.8rem" class="'+cls+'">'+(l.latency===null?'—':l.latency)+'ms</span></div>';
+  }).join('');
+}
+
+// ── Ranking ──────────────────────────────────────────────────────
+function loadRanking(){
+  if(ws&&ws.readyState===WebSocket.OPEN){ws.send(JSON.stringify({type:'get_ranking'}));return;}
+  const addr=document.getElementById('srv-addr')?.value||'localhost:8080';
+  fetch('http://'+addr+'/ranking').then(r=>r.json()).then(d=>renderRankTable('rank-body',d,false)).catch(()=>{});
+}
+const MEDALS=['🥇','🥈','🥉'];
+function renderRankTable(id,data,compact){
+  const el=document.getElementById(id);
+  if(!data||!data.length){el.innerHTML='<div style="color:var(--text3);font-size:.82rem;">Nenhum resultado ainda.</div>';return;}
+  el.innerHTML='<table class="rank-table"><thead><tr><th>#</th><th>Jogador</th><th>Pts</th><th>V</th><th>D</th></tr></thead><tbody>'+
+    data.slice(0,compact?5:20).map((p,i)=>'<tr><td>'+(MEDALS[i]||(i+1))+'</td><td><strong>'+esc(p.nick)+'</strong></td><td class="rank-pts">'+p.points+'</td><td style="color:var(--green)">'+p.wins+'</td><td style="color:var(--red)">'+p.losses+'</td></tr>').join('')+
+    '</tbody></table>';
+}
+
+// ── Monitor ──────────────────────────────────────────────────────
+function fetchMetrics(){
+  if(ws&&ws.readyState===WebSocket.OPEN){ws.send(JSON.stringify({type:'get_metrics'}));return;}
+  const addr=document.getElementById('srv-addr')?.value||'localhost:8080';
+  fetch('http://'+addr+'/metrics').then(r=>r.json()).then(renderMetrics).catch(()=>{});
+}
+function renderMetrics(m){
+  document.getElementById('mon-server').textContent=m.server||'—';
+  document.getElementById('mon-peer').innerHTML=m.peerOnline?'<span class="mon-ok">✅ Online</span>':'<span class="mon-off">⚠ Offline</span>';
+  document.getElementById('mon-rooms').textContent=m.activeRooms??'—';
+  document.getElementById('mon-queue').textContent=m.queue??'—';
+  document.getElementById('mon-conns').textContent=m.totalConns??'—';
+  document.getElementById('mon-reconn').textContent=m.totalReconn??'—';
+  document.getElementById('mon-to').textContent=m.timeouts??'—';
+  document.getElementById('mon-up').textContent=m.uptime!=null?m.uptime+'s':'—';
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────
+function openTab(name,btn){
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+  if(name==='rank') loadRanking();
+  if(name==='mon') fetchMetrics();
+}
+
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+// Nick input enter
+document.getElementById('nick-input').addEventListener('keydown',e=>{if(e.key==='Enter')connect();});
+</script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+{
+  "Jogador2": {
+    "nick": "Jogador2",
+    "wins": 4,
+    "losses": 0,
+    "games": 4,
+    "points": 12
+  },
+  "jp": {
+    "nick": "jp",
+    "wins": 0,
+    "losses": 1,
+    "games": 1,
+    "points": 0
+  },
+  "mob": {
+    "nick": "mob",
+    "wins": 1,
+    "losses": 2,
+    "games": 3,
+    "points": 3
+  },
+  "LUIZ": {
+    "nick": "LUIZ",
+    "wins": 0,
+    "losses": 1,
+    "games": 1,
+    "points": 0
+  },
+  "Jogador": {
+    "nick": "Jogador",
+    "wins": 1,
+    "losses": 1,
+    "games": 2,
+    "points": 3
+  },
+  "zuao": {
+    "nick": "zuao",
+    "wins": 0,
+    "losses": 1,
+    "games": 1,
+    "points": 0
+  }
+}
